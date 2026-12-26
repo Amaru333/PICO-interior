@@ -18,6 +18,9 @@ import com.pico.spatial.ui.geometry.Offset3D
 
 private data class RoundedBox(val width: Float, val height: Float, val depth: Float, val radius: Float)
 private class FurnitureModel(val group: Entity, val hitBox: Entity, var pose: FurniturePlacement? = null)
+private class RoomOutline(val group: Entity, val edges: List<Entity>, val color: Int) {
+    var footprint: FloorRect? = null
+}
 
 /** Owns only the furniture added to the passthrough view. */
 internal class FurnitureScene(private val content: SpatialViewContent) {
@@ -26,6 +29,7 @@ internal class FurnitureScene(private val content: SpatialViewContent) {
     private val roundedMeshes = mutableMapOf<RoundedBox, MeshResource>()
     private val finishes = mutableMapOf<Int, UnlitMaterial>()
     private val models = mutableMapOf<Int, FurnitureModel>()
+    private val outlines = mutableMapOf<String, RoomOutline>()
 
     fun show(placements: List<FurniturePlacement>) {
         val ids = placements.mapTo(mutableSetOf()) { it.id }
@@ -47,6 +51,64 @@ internal class FurnitureScene(private val content: SpatialViewContent) {
     fun placementAt(hit: Entity?): Int? =
         models.entries.firstOrNull { it.value.hitBox.id == hit?.id }?.key
 
+    fun showClearances(
+        placements: List<FurniturePlacement>,
+        regions: List<MappedRegion>,
+        warnings: Map<Int, PlacementWarning>,
+    ) {
+        val pieceFootprints = placements.associate { it.id to it.footprint }
+        val visible = mutableSetOf<String>()
+        for (region in regions) {
+            val blocked = pieceFootprints.values.any { it.overlaps(region.footprint) }
+            val color = when {
+                blocked -> 0xF15D57
+                region.kind == RegionKind.DOORWAY -> 0xFFBB4E
+                else -> 0x54B9D8
+            }
+            visible += region.id
+            outline(region.id, region.footprint, color, 0.015f)
+        }
+        for ((id, footprint) in pieceFootprints) {
+            if (warnings[id]?.hasConflict != true) continue
+            val key = "conflict-$id"
+            visible += key
+            outline(key, footprint, 0xF15D57, 0.035f)
+        }
+        outlines.entries.removeAll { (id, outline) ->
+            if (id in visible) false else {
+                outline.group.destroy()
+                true
+            }
+        }
+    }
+
+    private fun outline(id: String, rect: FloorRect, color: Int, height: Float) {
+        val existing = outlines[id]
+        val marker = if (existing?.color == color) existing else {
+            existing?.group?.destroy()
+            val group = root.group(id, Vector3.ZERO)
+            val edges = List(4) {
+                ModelEntity(cube, finish(color)).also { group.addChild(it) }
+            }
+            RoomOutline(group, edges, color).also { outlines[id] = it }
+        }
+        if (marker.footprint == rect) return
+        marker.footprint = rect
+        marker.group.transform.setPosition(Vector3(rect.x, height, rect.z))
+        marker.group.transform.setEulerAngles(EulerAngles(yaw = rect.yaw))
+        val stroke = 0.024f
+        for ((index, sign) in listOf(-1f, 1f).withIndex()) {
+            marker.edges[index].transform.apply {
+                setPosition(Vector3(0f, 0f, sign * rect.depth / 2))
+                setScaleVector(Vector3(rect.width + stroke, 0.006f, stroke))
+            }
+            marker.edges[index + 2].transform.apply {
+                setPosition(Vector3(sign * rect.width / 2, 0f, 0f))
+                setScaleVector(Vector3(stroke, 0.006f, rect.depth))
+            }
+        }
+    }
+
     fun dragDelta(pixels: Offset3D): Vector3 {
         val destination = content.localSpatialCoordinateSpace
         val origin = content.convertPosition(Vector3.ZERO, ViewCoordinateSpace.Local, destination)
@@ -59,6 +121,7 @@ internal class FurnitureScene(private val content: SpatialViewContent) {
     fun destroy() {
         root.destroy()
         models.clear()
+        outlines.clear()
         cube.close()
         roundedMeshes.values.forEach { it.close() }
         roundedMeshes.clear()
@@ -134,22 +197,23 @@ internal class FurnitureScene(private val content: SpatialViewContent) {
         name: String, x: Float, y: Float, z: Float, width: Float, height: Float, depth: Float, color: Int,
         radius: Float = 0f,
     ) {
-        val material = finishes.getOrPut(color) {
-            UnlitMaterial.create().apply {
-                toGlobal()
-                setBaseColor(Color4((color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f,
-                    (color and 255) / 255f, 1f))
-            }
-        }
         val size = Vector3(width, height, depth)
         val mesh = if (radius == 0f) cube else roundedMeshes.getOrPut(RoundedBox(width, height, depth, radius)) {
             MeshResource.createBox(size, radius).apply { toGlobal() }
         }
-        val model = ModelEntity(mesh, material)
+        val model = ModelEntity(mesh, finish(color))
         model.setName(name)
         model.transform.setPosition(Vector3(x, y, z))
         if (radius == 0f) model.transform.setScaleVector(size)
         addChild(model)
+    }
+
+    private fun finish(color: Int) = finishes.getOrPut(color) {
+        UnlitMaterial.create().apply {
+            toGlobal()
+            setBaseColor(Color4((color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f,
+                (color and 255) / 255f, 1f))
+        }
     }
 
     private val Entity.transform

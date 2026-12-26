@@ -14,4 +14,26 @@
     <string name="turn_left">Turn left</string>
     <string name="turn_right">Turn right</string>
     <string name="next_placed">Next placed item</string>
+    <string name="room_map">Room map</string>
+    <string name="back_to_furniture">Furniture</string>
+    <string name="scan_room">Scan room</string>
+    <string name="scan_running">Look around while the room is scanned.</string>
+    <string name="scan_complete">Scan added room regions. Check each outline.</string>
+    <string name="scan_empty">No doorways or furniture surfaces detected. You can mark them manually.</string>
+    <string name="scan_error">Room scan unavailable. You can mark regions manually.</string>
+    <string name="scan_permission_denied">Allow spatial data to scan, or mark regions manually.</string>
+    <string name="mark_obstacle">Mark obstacle</string>
+    <string name="mark_doorway">Mark doorway</string>
+    <string name="mapped_regions">Mapped regions: %1$d</string>
+    <string name="doorway_zone">Doorway clearance</string>
+    <string name="obstacle_zone">Obstacle footprint</string>
+    <string name="region_width">Width: %1$d cm</string>
+    <string name="region_depth">Depth: %1$d cm</string>
+    <string name="next_region">Next region</string>
+    <string name="remove_region">Remove region</string>
+    <string name="warning_doorway">Blocks a mapped doorway</string>
+    <string name="warning_obstacle">Overlaps a mapped obstacle</string>
+    <string name="warning_furniture">Overlaps placed furniture</string>
+    <string name="mapped_clear">Clear of mapped regions and placed furniture</string>
+    <string name="no_room_map">Map the room to check its clearances.</string>
 </resources>

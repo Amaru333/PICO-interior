@@ -46,8 +46,11 @@ This Kotlin Android project uses a Mixed Stage to place full-size virtual furnit
 
 - `app/build.gradle.kts` sets the SDK dependencies and application ID.
 - `app/src/main/AndroidManifest.xml` registers the launcher and configures the default Stage.
-- `Main.kt` starts the Stage and wraps UI in `PicoTheme`. `HomeStage.kt` renders the catalog and manages placements. Use SpatialUI and `PicoTheme` for 2D controls.
-- `FurniturePlacement.kt` holds each piece's floor position and yaw. `FurnitureScene.kt` renders those poses and supplies hit targets for selection and dragging. `RoomPlan.kt` retains the measured sample fixtures in `app/src/main/assets/rooms/` for the layout workflow. The emulator backdrop supplies no measurements to the preview.
+- `Main.kt` starts the Stage and wraps UI in `PicoTheme`. `HomeStage.kt` coordinates the placement and room map controls. Use SpatialUI and `PicoTheme` for 2D controls.
+- `FurniturePlacement.kt` holds each piece's floor position and yaw. `FurnitureScene.kt` renders furniture and clearance outlines and supplies the furniture hit targets.
+- `SpatialRoomScan.kt` converts PICO's labeled planes to Stage-space regions after an explicit permission-gated scan. `RoomMapping.kt` stores editable regions for this Stage session and checks oriented furniture footprints. The emulator backdrop supplies no measurements on its own. `RoomPlan.kt` retains measured sample fixtures for the layout workflow.
 - Read [the performance budget](docs/performance/app-budget.md) before changing the scene or render workload. Revise it when the device target, concurrent workload, or runtime evidence changes.
 
 On Windows, build from the repository root with `.\gradlew.bat :app:assembleDebug`. Start a PICO OS 6 emulator, install `app/build/outputs/apk/debug/app-debug.apk`, and launch `com.example.picointerior.p83c4a91e`. Choose an item and select **Place**. Grab and drag it across the floor, or use the directional buttons to nudge it. Use the angle slider or turn buttons to rotate it. Tap a piece or use **Next placed item** to edit another piece. Run `.\gradlew.bat :app:connectedDebugAndroidTest` with the emulator online.
+
+Open **Room map** to scan for planes or to mark a doorway clearance or obstacle by hand. Move, rotate, or resize the selected outline to match the space. Return to **Furniture** and move a piece into the outline and back out to verify the warning. Door markers are rectangular keep-clear regions. The checks cover only mapped footprints and placed furniture.
