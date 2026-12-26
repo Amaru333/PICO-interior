@@ -56,6 +56,11 @@ internal class FurnitureLayout {
         selection = placements.lastOrNull()?.id
     }
 
+    fun useLayout(option: List<FurniturePlacement>) {
+        placements = option.map { it.copy(id = nextId++) }
+        selection = placements.firstOrNull()?.id
+    }
+
     private fun edit(id: Int, transform: (FurniturePlacement) -> FurniturePlacement) {
         placements = placements.map { if (it.id == id) transform(it) else it }
     }

@@ -7,6 +7,7 @@ The furniture preview runs in a Mixed Stage on PICO OS 6 with Spatial SDK 6.3.4.
 | Furniture | Up to 22 box-based parts with two catalog pieces. Rounded parts use SDK-generated topology | Shared solid-color materials per finish |
 | Selection and movement | One box hit target per piece | Moving and rotating update the existing transforms |
 | Room mapping | Four shared-mesh strips per visible region or conflicting item | Use thin outlines and three shared finishes. Plane tracking runs only during an explicit scan |
+| Layout suggestions | Up to six furniture pieces in one preview at a time | The bounded search runs off the UI thread. Model inference runs on the host. Preview and editable poses share rendering resources |
 | Room backdrop | System-owned composition | No app-owned room mesh or backdrop texture |
 | Reserved for iteration | 15 boxes or 180 triangles | Runtime resource and compositor costs are unmeasured |
 

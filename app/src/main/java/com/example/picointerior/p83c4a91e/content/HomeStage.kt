@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,28 +44,78 @@ import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.foundation.material.backgroundMaterial
 import com.pico.spatial.ui.platform.Material
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val NUDGE_METERS = 0.20f
 private const val TURN_DEGREES = 15f
+private enum class InteriorTab { FURNITURE, MAP, SUGGESTIONS }
 
 @Composable
 fun HomeStage() {
     val context = LocalContext.current
     val layout = rememberSaveable(saver = FurnitureLayout.Saver) { FurnitureLayout() }
     val mapping = remember { RoomMapping() }
-    var mappingOpen by rememberSaveable { mutableStateOf(false) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(InteriorTab.FURNITURE.ordinal) }
+    val tab = InteriorTab.entries[tabIndex]
+    var brief by rememberSaveable { mutableStateOf("") }
+    var options by remember { mutableStateOf<LayoutSuggestions?>(null) }
+    var generatedFor by remember { mutableStateOf<List<MappedRegion>?>(null) }
+    var previewIndex by remember { mutableIntStateOf(0) }
+    var generating by remember { mutableStateOf(false) }
+    var generationMessage by remember { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
     var scanStatus by remember { mutableStateOf(RoomScanStatus.IDLE) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         scanStatus = if (granted) RoomScanStatus.SCANNING else RoomScanStatus.PERMISSION_DENIED
     }
-    val placements = layout.placements
     val regions = mapping.regions
+    val suggestions = options.takeIf { generatedFor == regions }
+    val preview = if (tab == InteriorTab.SUGGESTIONS) suggestions?.options?.getOrNull(previewIndex) else null
+    val placements = preview ?: layout.placements
     val warnings = remember(placements, regions) { checkClearance(placements, regions) }
+    val outlines = if (tab == InteriorTab.SUGGESTIONS && regions.none { it.kind == RegionKind.PLANNING_AREA }) {
+        regions + MappedRegion("preview-area", RegionKind.PLANNING_AREA, mapping.planningArea)
+    } else regions
     var catalogIndex by rememberSaveable { mutableIntStateOf(Furniture.CHAIR.ordinal) }
     val catalogItem = Furniture.entries[catalogIndex]
     val scene = remember { arrayOfNulls<FurnitureScene>(1) }
     val size = panelSize(420.dp, Dp.Unspecified)
+    val editingFurniture = tab == InteriorTab.FURNITURE
+
+    fun generate() {
+        if (generating || brief.isBlank()) return
+        val requestedBrief = brief.trim()
+        val mapSnapshot = mapping.regions
+        val areaSnapshot = mapping.planningArea
+        generating = true
+        generationMessage = null
+        scope.launch {
+            try {
+                val interpreted = interpretBrief(requestedBrief)
+                if (interpreted == null) {
+                    generationMessage = R.string.layout_brief_unrecognized
+                    return@launch
+                }
+                val layouts = withContext(Dispatchers.Default) {
+                    findLayouts(interpreted.intent, areaSnapshot, mapSnapshot)
+                }
+                if (mapping.regions != mapSnapshot) {
+                    generationMessage = R.string.layout_map_changed
+                } else if (layouts.size != 2) {
+                    generationMessage = R.string.no_clear_layouts
+                } else {
+                    generatedFor = mapSnapshot
+                    options = LayoutSuggestions(interpreted.source, layouts)
+                    previewIndex = 0
+                }
+            } finally {
+                generating = false
+            }
+        }
+    }
 
     LaunchedEffect(scanStatus == RoomScanStatus.SCANNING) {
         if (scanStatus != RoomScanStatus.SCANNING) return@LaunchedEffect
@@ -90,14 +141,16 @@ fun HomeStage() {
 
     SpatialView(
         modifier = Modifier
-            .pointerInput(context, layout) {
+            .pointerInput(context, layout, editingFurniture) {
+                if (!editingFurniture) return@pointerInput
                 detectSpatialTapGesture(
                     context, targetedToEntity = TargetEntity.any { scene[0]?.placementAt(it) != null },
                 ) { event ->
                     scene[0]?.placementAt(event.targetEntity)?.let(layout::select)
                 }
             }
-            .pointerInput(context, layout) {
+            .pointerInput(context, layout, editingFurniture) {
+                if (!editingFurniture) return@pointerInput
                 detectSpatialDragGesture(
                     context, targetedToEntity = TargetEntity.any { scene[0]?.placementAt(it) != null },
                 ) { event ->
@@ -120,34 +173,65 @@ fun HomeStage() {
                         .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val title = if (mappingOpen) R.string.room_map else R.string.furniture_catalog
-                    val otherTab = if (mappingOpen) R.string.back_to_furniture else R.string.room_map
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(stringResource(title), style = PicoTheme.typography.titleLarge)
-                        FurnitureButton(otherTab) { mappingOpen = !mappingOpen }
-                    }
-                    if (mappingOpen) {
-                        RoomMapControls(mapping, scanStatus) {
-                            if (ContextCompat.checkSelfPermission(context, SPATIAL_DATA_PERMISSION) ==
-                                PackageManager.PERMISSION_GRANTED
-                            ) {
-                                scanStatus = RoomScanStatus.SCANNING
-                            } else {
-                                permission.launch(SPATIAL_DATA_PERMISSION)
+                    when (tab) {
+                        InteriorTab.MAP -> {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(stringResource(R.string.room_map), style = PicoTheme.typography.titleLarge)
+                                FurnitureButton(R.string.back_to_furniture) { tabIndex = InteriorTab.FURNITURE.ordinal }
+                            }
+                            RoomMapControls(mapping, scanStatus) {
+                                if (ContextCompat.checkSelfPermission(context, SPATIAL_DATA_PERMISSION) ==
+                                    PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    scanStatus = RoomScanStatus.SCANNING
+                                } else {
+                                    permission.launch(SPATIAL_DATA_PERMISSION)
+                                }
                             }
                         }
-                    } else {
-                        Text(catalogItem.label, style = PicoTheme.typography.titleMedium)
-                        Text(catalogItem.dimensions(), style = PicoTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FurnitureButton(R.string.next_item) {
-                                catalogIndex = (catalogIndex + 1) % Furniture.entries.size
+                        InteriorTab.SUGGESTIONS -> LayoutSuggestionPanel(
+                            brief = brief,
+                            area = mapping.planningArea,
+                            hasDoorway = regions.any { it.kind == RegionKind.DOORWAY },
+                            generating = generating,
+                            message = generationMessage,
+                            suggestions = suggestions,
+                            previewIndex = previewIndex,
+                            onBriefChanged = {
+                                brief = it.take(500)
+                                options = null
+                                generationMessage = null
+                            },
+                            onGenerate = ::generate,
+                            onPreview = { previewIndex = it },
+                            onApply = {
+                                if (preview != null && mapping.regions == generatedFor &&
+                                    checkClearance(preview, mapping.regions).values.none { it.hasConflict }
+                                ) {
+                                    layout.useLayout(preview)
+                                    tabIndex = InteriorTab.FURNITURE.ordinal
+                                }
+                            },
+                            onBack = { tabIndex = InteriorTab.FURNITURE.ordinal },
+                        )
+                        InteriorTab.FURNITURE -> {
+                            Text(stringResource(R.string.furniture_catalog), style = PicoTheme.typography.titleLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FurnitureButton(R.string.room_map) { tabIndex = InteriorTab.MAP.ordinal }
+                                FurnitureButton(R.string.layout_suggestions) { tabIndex = InteriorTab.SUGGESTIONS.ordinal }
                             }
-                            FurnitureButton(R.string.place_item) { layout.add(catalogItem) }
-                        }
-                        layout.selected?.let {
-                            ClearanceStatus(warnings[it.id], regions.isNotEmpty())
-                            PlacementControls(layout, it)
+                            Text(catalogItem.label, style = PicoTheme.typography.titleMedium)
+                            Text(catalogItem.dimensions(), style = PicoTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FurnitureButton(R.string.next_item) {
+                                    catalogIndex = (catalogIndex + 1) % Furniture.entries.size
+                                }
+                                FurnitureButton(R.string.place_item) { layout.add(catalogItem) }
+                            }
+                            layout.selected?.let {
+                                ClearanceStatus(warnings[it.id], regions.any { region -> region.kind != RegionKind.PLANNING_AREA })
+                                PlacementControls(layout, it)
+                            }
                         }
                     }
                 }
@@ -165,7 +249,7 @@ fun HomeStage() {
         update = { _, _ ->
             scene[0]?.apply {
                 show(placements)
-                showClearances(placements, regions, warnings)
+                showClearances(placements, outlines, warnings)
             }
         },
     )

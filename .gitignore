@@ -1,6 +1,7 @@
 # Gradle files
 .gradle/
 .kotlin/
+/.layout-local/
 build/
 
 # Local configuration file (sdk path, etc)

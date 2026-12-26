@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".platform.SpatialApplication"
@@ -10,6 +11,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_spatial_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/layout_network_security"
         android:roundIcon="@mipmap/ic_spatial_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.PicoInteriorTheme"

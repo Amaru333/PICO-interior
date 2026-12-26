@@ -40,6 +40,11 @@ internal class FurnitureScene(private val content: SpatialViewContent) {
             }
         }
         for (placement in placements) {
+            val existing = models[placement.id]
+            if (existing != null && existing.pose?.item != placement.item) {
+                existing.group.destroy()
+                models.remove(placement.id)
+            }
             val model = models.getOrPut(placement.id) { create(placement) }
             if (model.pose == placement) continue
             model.group.transform.setPosition(Vector3(placement.x, 0f, placement.z))
@@ -59,10 +64,12 @@ internal class FurnitureScene(private val content: SpatialViewContent) {
         val pieceFootprints = placements.associate { it.id to it.footprint }
         val visible = mutableSetOf<String>()
         for (region in regions) {
-            val blocked = pieceFootprints.values.any { it.overlaps(region.footprint) }
+            val blocked = region.kind != RegionKind.PLANNING_AREA &&
+                pieceFootprints.values.any { it.overlaps(region.footprint) }
             val color = when {
                 blocked -> 0xF15D57
                 region.kind == RegionKind.DOORWAY -> 0xFFBB4E
+                region.kind == RegionKind.PLANNING_AREA -> 0x9C8DDE
                 else -> 0x54B9D8
             }
             visible += region.id

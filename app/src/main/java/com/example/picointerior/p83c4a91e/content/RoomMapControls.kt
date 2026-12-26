@@ -34,9 +34,14 @@ internal fun RoomMapControls(mapping: RoomMapping, scanStatus: RoomScanStatus, o
         FurnitureButton(R.string.mark_obstacle) { mapping.add(RegionKind.OBSTACLE) }
         FurnitureButton(R.string.mark_doorway) { mapping.add(RegionKind.DOORWAY) }
     }
+    FurnitureButton(R.string.edit_planning_area) { mapping.add(RegionKind.PLANNING_AREA) }
     Text(stringResource(R.string.mapped_regions, mapping.regions.size), style = PicoTheme.typography.bodyMedium)
     val selected = mapping.selected ?: return
-    val label = if (selected.kind == RegionKind.DOORWAY) R.string.doorway_zone else R.string.obstacle_zone
+    val label = when (selected.kind) {
+        RegionKind.DOORWAY -> R.string.doorway_zone
+        RegionKind.OBSTACLE -> R.string.obstacle_zone
+        RegionKind.PLANNING_AREA -> R.string.planning_area
+    }
     Text(stringResource(label), style = PicoTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FurnitureButton(R.string.move_left) { mapping.edit { it.copy(x = it.x - 0.2f) } }

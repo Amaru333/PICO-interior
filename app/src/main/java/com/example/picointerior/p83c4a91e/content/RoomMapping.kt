@@ -39,9 +39,27 @@ internal data class FloorRect(
             abs(offset dot axis) < radiusA + radiusB - 0.001f
         }
     }
+
+    fun contains(other: FloorRect): Boolean {
+        val offset = FloorPoint(other.x - x, other.z - z)
+        val otherRight = other.right
+        val otherAway = other.away
+        fun fits(axis: FloorPoint, size: Float): Boolean {
+            val extent = (abs(otherRight dot axis) * other.width + abs(otherAway dot axis) * other.depth) / 2
+            return abs(offset dot axis) + extent <= size / 2 + 0.001f
+        }
+        return fits(right, width) && fits(away, depth)
+    }
+
+    fun localPoint(across: Float, along: Float) = FloorPoint(
+        x + right.x * across + away.x * along,
+        z + right.z * across + away.z * along,
+    )
 }
 
-internal enum class RegionKind { OBSTACLE, DOORWAY }
+internal enum class RegionKind { OBSTACLE, DOORWAY, PLANNING_AREA }
+
+internal val defaultPlanningArea = FloorRect(0f, -2.45f, 4.2f, 3.1f)
 
 internal fun fitScannedFootprint(points: List<FloorPoint>, axis: FloorPoint, kind: RegionKind): FloorRect? {
     val length = hypot(axis.x, axis.z)
@@ -88,7 +106,7 @@ internal fun checkClearance(
 ): Map<Int, PlacementWarning> {
     val footprints = placements.associate { it.id to it.footprint }
     return footprints.mapValues { (id, footprint) ->
-        val overlapping = regions.filter { footprint.overlaps(it.footprint) }
+        val overlapping = regions.filter { it.kind != RegionKind.PLANNING_AREA && footprint.overlaps(it.footprint) }
         PlacementWarning(
             doorway = overlapping.any { it.kind == RegionKind.DOORWAY },
             obstacle = overlapping.any { it.kind == RegionKind.OBSTACLE },
@@ -103,12 +121,21 @@ internal class RoomMapping {
     private var selectedId by mutableStateOf<String?>(null)
     private var nextId = 1
     val selected get() = regions.firstOrNull { it.id == selectedId }
+    val planningArea get() = regions.firstOrNull { it.kind == RegionKind.PLANNING_AREA }?.footprint ?: defaultPlanningArea
 
     fun add(kind: RegionKind) {
+        if (kind == RegionKind.PLANNING_AREA) {
+            val existing = regions.firstOrNull { it.kind == kind }
+            if (existing != null) {
+                selectedId = existing.id
+                return
+            }
+        }
         val id = "manual-${nextId++}"
         val width = if (kind == RegionKind.DOORWAY) 0.9f else 1f
         val depth = if (kind == RegionKind.DOORWAY) 0.9f else 0.8f
-        regions = regions + MappedRegion(id, kind, FloorRect(0f, -2.2f, width, depth))
+        val rect = if (kind == RegionKind.PLANNING_AREA) defaultPlanningArea else FloorRect(0f, -2.2f, width, depth)
+        regions = regions + MappedRegion(id, kind, rect)
         selectedId = id
     }
 

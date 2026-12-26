@@ -54,3 +54,14 @@ This Kotlin Android project uses a Mixed Stage to place full-size virtual furnit
 On Windows, build from the repository root with `.\gradlew.bat :app:assembleDebug`. Start a PICO OS 6 emulator, install `app/build/outputs/apk/debug/app-debug.apk`, and launch `com.example.picointerior.p83c4a91e`. Choose an item and select **Place**. Grab and drag it across the floor, or use the directional buttons to nudge it. Use the angle slider or turn buttons to rotate it. Tap a piece or use **Next placed item** to edit another piece. Run `.\gradlew.bat :app:connectedDebugAndroidTest` with the emulator online.
 
 Open **Room map** to scan for planes or to mark a doorway clearance or obstacle by hand. Move, rotate, or resize the selected outline to match the space. Return to **Furniture** and move a piece into the outline and back out to verify the warning. Door markers are rectangular keep-clear regions. The checks cover only mapped footprints and placed furniture.
+
+Open **Layout ideas**, enter a brief such as “Seat four and put a desk on the right,” and generate two options. **Set planning area** in Room map edits the search boundary. Preview both options, then apply one to replace the editable arrangement. `LayoutPlanner.kt` validates each furniture footprint against the planning area, mapped obstacles and doorways, and other pieces.
+
+For live AI in the emulator, start a [llama.cpp server](https://github.com/ggml-org/llama.cpp) with an instruction model such as [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF). Keep the server bound to the host loopback interface and forward its port to the selected emulator:
+
+```powershell
+llama-server.exe -m .\qwen2.5-0.5b-instruct-q4_k_m.gguf --alias layout-model --host 127.0.0.1 --port 8765 -ngl 0 -c 2048 --parallel 1
+adb -s emulator-5554 reverse tcp:8765 tcp:8765
+```
+
+Only the brief is sent to that local server. Layout validation and room geometry stay in the app. If the server is unavailable or returns unusable counts, the app labels its built-in catalog fallback **Offline planner**. Model files and local test tools belong in the ignored `.layout-local/` directory.

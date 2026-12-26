@@ -36,4 +36,21 @@
     <string name="warning_furniture">Overlaps placed furniture</string>
     <string name="mapped_clear">Clear of mapped regions and placed furniture</string>
     <string name="no_room_map">Map the room to check its clearances.</string>
+    <string name="planning_area">Planning area</string>
+    <string name="edit_planning_area">Set planning area</string>
+    <string name="layout_suggestions">Layout ideas</string>
+    <string name="design_brief">Design brief</string>
+    <string name="layout_brief_example">Example: Seat four and add a desk on the right.</string>
+    <string name="layout_area_size">Planning area: %1$.2f × %2$.2f m</string>
+    <string name="layout_no_doorways">No doorways mapped. Add a doorway in Room map to check it.</string>
+    <string name="generating_layouts">Finding clear layouts…</string>
+    <string name="generate_layouts">Generate two layouts</string>
+    <string name="layout_a">Layout A</string>
+    <string name="layout_b">Layout B</string>
+    <string name="apply_layout">Use this layout</string>
+    <string name="local_ai">Brief interpreted by local AI</string>
+    <string name="offline_layout">Offline planner</string>
+    <string name="no_clear_layouts">No two clear layouts found. Try fewer pieces or adjust the planning area.</string>
+    <string name="layout_brief_unrecognized">Try naming furniture or the number of seats you need.</string>
+    <string name="layout_map_changed">Room map changed. Generate again to use the new regions.</string>
 </resources>
