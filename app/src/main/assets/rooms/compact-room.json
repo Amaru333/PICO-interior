@@ -1,0 +1,17 @@
+{
+  "name": "Compact living room",
+  "width": 4.6,
+  "depth": 3.8,
+  "height": 2.5,
+  "openings": [
+    {"kind": "door", "wall": "back", "offset": 0.27, "width": 0.82, "bottom": 0.0, "height": 2.0, "hinge": "end", "swing": "inward"},
+    {"kind": "window", "wall": "back", "offset": 2.0, "width": 1.36, "bottom": 0.98, "height": 1.12}
+  ],
+  "furniture": [
+    {"id": "sofa", "x": 1.15, "depth": 1.88, "quarterTurns": 1},
+    {"id": "loveseat", "x": 3.33, "depth": 1.08, "quarterTurns": 2},
+    {"id": "chair", "x": 2.0, "depth": 3.03, "quarterTurns": 0},
+    {"id": "desk", "x": 3.10, "depth": 3.40, "quarterTurns": 0},
+    {"id": "coffee-table", "x": 2.35, "depth": 2.05, "quarterTurns": 1}
+  ]
+}

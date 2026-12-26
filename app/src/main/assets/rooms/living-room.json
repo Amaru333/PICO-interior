@@ -1,0 +1,17 @@
+{
+  "name": "Living room",
+  "width": 5.4,
+  "depth": 4.2,
+  "height": 2.65,
+  "openings": [
+    {"kind": "door", "wall": "back", "offset": 0.35, "width": 0.9, "bottom": 0.0, "height": 2.1, "hinge": "start", "swing": "inward"},
+    {"kind": "window", "wall": "back", "offset": 2.78, "width": 1.65, "bottom": 1.04, "height": 1.16}
+  ],
+  "furniture": [
+    {"id": "sofa", "x": 1.72, "depth": 2.12, "quarterTurns": 1},
+    {"id": "loveseat", "x": 3.99, "depth": 1.28, "quarterTurns": 2},
+    {"id": "chair", "x": 2.66, "depth": 3.29, "quarterTurns": 0},
+    {"id": "desk", "x": 3.80, "depth": 3.70, "quarterTurns": 0},
+    {"id": "coffee-table", "x": 2.95, "depth": 1.96, "quarterTurns": 1}
+  ]
+}

@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">PICO Interior</string>
-    <string name="starter_status">Spatial SDK starter is running.</string>
+    <string name="furniture_catalog">Furniture catalog</string>
+    <string name="open_room">Open %1$s</string>
 </resources>
