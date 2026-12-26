@@ -2,9 +2,16 @@
     <string name="app_name">PICO Interior</string>
     <string name="furniture_catalog">Add furniture</string>
     <string name="next_item">Next item</string>
-    <string name="side_left">Side: Left</string>
-    <string name="side_right">Side: Right</string>
     <string name="place_item">Place</string>
-    <string name="replace_item">Replace</string>
     <string name="remove_item">Remove</string>
+    <string name="editing_item">Editing: %1$s</string>
+    <string name="drag_help">Drag furniture across the floor.</string>
+    <string name="move_left">Left</string>
+    <string name="move_right">Right</string>
+    <string name="move_farther">Farther</string>
+    <string name="move_closer">Closer</string>
+    <string name="angle">Angle: %1$d°</string>
+    <string name="turn_left">Turn left</string>
+    <string name="turn_right">Turn right</string>
+    <string name="next_placed">Next placed item</string>
 </resources>

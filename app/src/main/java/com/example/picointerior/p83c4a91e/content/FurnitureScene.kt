@@ -1,48 +1,84 @@
 package com.example.picointerior.p83c4a91e.content
 
+import com.pico.spatial.core.container.SpatialViewContent
+import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.ModelEntity
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.ViewCoordinateSpace
 import com.pico.spatial.core.ecs.resource.MeshResource
+import com.pico.spatial.core.ecs.resource.PhysicsMaterialResource
+import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
-
-internal enum class PlacementSide(val x: Float, val z: Float, val yaw: Float) {
-    LEFT(-1.08f, -2.1f, 55f), RIGHT(0.72f, -1.65f, -35f),
-}
+import com.pico.spatial.ui.geometry.Offset3D
 
 private data class RoundedBox(val width: Float, val height: Float, val depth: Float, val radius: Float)
+private class FurnitureModel(val group: Entity, val hitBox: Entity, var pose: FurniturePlacement? = null)
 
 /** Owns only the furniture added to the passthrough view. */
-internal class FurnitureScene {
+internal class FurnitureScene(private val content: SpatialViewContent) {
     val root = Entity().apply { setName("Furniture preview") }
     private val cube = MeshResource.createBox(Vector3(1f, 1f, 1f)).apply { toGlobal() }
     private val roundedMeshes = mutableMapOf<RoundedBox, MeshResource>()
     private val finishes = mutableMapOf<Int, UnlitMaterial>()
-    private val placed = mutableMapOf<PlacementSide, Pair<Furniture, Entity>>()
+    private val models = mutableMapOf<Int, FurnitureModel>()
 
-    fun show(side: PlacementSide, item: Furniture?) {
-        if (placed[side]?.first == item) return
-        placed.remove(side)?.second?.destroy()
-        if (item == null) return
-
-        val model = root.group(item.id, Vector3(side.x, 0f, side.z)).apply {
-            transform.setEulerAngles(EulerAngles(yaw = side.yaw))
-            buildFurniture(item)
+    fun show(placements: List<FurniturePlacement>) {
+        val ids = placements.mapTo(mutableSetOf()) { it.id }
+        models.entries.removeAll { (id, model) ->
+            if (id in ids) false else {
+                model.group.destroy()
+                true
+            }
         }
-        placed[side] = item to model
+        for (placement in placements) {
+            val model = models.getOrPut(placement.id) { create(placement) }
+            if (model.pose == placement) continue
+            model.group.transform.setPosition(Vector3(placement.x, 0f, placement.z))
+            model.group.transform.setEulerAngles(EulerAngles(yaw = placement.yaw))
+            model.pose = placement
+        }
+    }
+
+    fun placementAt(hit: Entity?): Int? =
+        models.entries.firstOrNull { it.value.hitBox.id == hit?.id }?.key
+
+    fun dragDelta(pixels: Offset3D): Vector3 {
+        val destination = content.localSpatialCoordinateSpace
+        val origin = content.convertPosition(Vector3.ZERO, ViewCoordinateSpace.Local, destination)
+        val end = content.convertPosition(
+            Vector3(pixels.x, pixels.y, pixels.z), ViewCoordinateSpace.Local, destination,
+        )
+        return Vector3(end.x - origin.x, end.y - origin.y, end.z - origin.z)
     }
 
     fun destroy() {
         root.destroy()
-        placed.clear()
+        models.clear()
         cube.close()
         roundedMeshes.values.forEach { it.close() }
         roundedMeshes.clear()
         finishes.values.forEach { it.close() }
         finishes.clear()
+    }
+
+    private fun create(placement: FurniturePlacement): FurnitureModel {
+        val item = placement.item
+        val group = root.group("${item.id}-${placement.id}", Vector3.ZERO)
+        group.buildFurniture(item)
+        val hitBox = group.group("Furniture hit box", Vector3(0f, item.height / 2, 0f))
+        hitBox.components.set(InteractableComponent())
+        hitBox.components.set(
+            CollisionComponent(
+                collisionShape = listOf(ShapeResource.createBox(Vector3(item.width, item.height, item.depth))),
+                physicsMaterial = PhysicsMaterialResource(),
+            ),
+        )
+        return FurnitureModel(group, hitBox)
     }
 
     private fun Entity.buildFurniture(item: Furniture) {
