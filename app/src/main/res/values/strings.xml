@@ -1,5 +1,10 @@
 <resources>
     <string name="app_name">PICO Interior</string>
-    <string name="furniture_catalog">Furniture catalog</string>
-    <string name="open_room">Open %1$s</string>
+    <string name="furniture_catalog">Add furniture</string>
+    <string name="next_item">Next item</string>
+    <string name="side_left">Side: Left</string>
+    <string name="side_right">Side: Right</string>
+    <string name="place_item">Place</string>
+    <string name="replace_item">Replace</string>
+    <string name="remove_item">Remove</string>
 </resources>

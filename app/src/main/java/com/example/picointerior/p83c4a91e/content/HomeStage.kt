@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -32,15 +31,14 @@ import com.pico.spatial.ui.platform.Material
 
 @Composable
 fun HomeStage() {
-    val assets = LocalContext.current.assets
-    val plans = remember(assets) {
-        listOf("rooms/living-room.json", "rooms/compact-room.json").map { path ->
-            assets.open(path).bufferedReader().use { RoomPlan.parse(it.readText()) }
-        }
-    }
-    var planIndex by rememberSaveable { mutableIntStateOf(0) }
-    val plan = plans[planIndex]
-    val scene = remember { arrayOfNulls<RoomScene>(1) }
+    var selection by rememberSaveable { mutableIntStateOf(Furniture.CHAIR.ordinal) }
+    var leftItem by rememberSaveable { mutableIntStateOf(-1) }
+    var rightItem by rememberSaveable { mutableIntStateOf(-1) }
+    var sideIndex by rememberSaveable { mutableIntStateOf(PlacementSide.LEFT.ordinal) }
+    val side = PlacementSide.entries[sideIndex]
+    val selected = Furniture.entries[selection]
+    val placedIndex = if (side == PlacementSide.LEFT) leftItem else rightItem
+    val scene = remember { arrayOfNulls<FurnitureScene>(1) }
     val size = panelSize(420.dp, Dp.Unspecified)
     DisposableEffect(Unit) {
         onDispose {
@@ -60,34 +58,48 @@ fun HomeStage() {
                         .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(plan.name, style = PicoTheme.typography.titleLarge)
-                    Text(plan.dimensions(), style = PicoTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.furniture_catalog), style = PicoTheme.typography.titleMedium)
-                    Furniture.entries.forEach { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(item.label, style = PicoTheme.typography.bodyMedium)
-                            Text(item.dimensions(), style = PicoTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.furniture_catalog), style = PicoTheme.typography.titleLarge)
+                    Text(selected.label, style = PicoTheme.typography.titleMedium)
+                    Text(selected.dimensions(), style = PicoTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { selection = (selection + 1) % Furniture.entries.size }) {
+                            Text(stringResource(R.string.next_item))
+                        }
+                        Button(onClick = { sideIndex = 1 - sideIndex }) {
+                            Text(stringResource(if (side == PlacementSide.LEFT) R.string.side_left else R.string.side_right))
                         }
                     }
-                    Button(onClick = { planIndex = 1 - planIndex }) {
-                        Text(stringResource(R.string.open_room, plans[1 - planIndex].name))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = placedIndex != selection,
+                            onClick = {
+                                if (side == PlacementSide.LEFT) leftItem = selection else rightItem = selection
+                            },
+                        ) {
+                            Text(stringResource(if (placedIndex < 0) R.string.place_item else R.string.replace_item))
+                        }
+                        Button(
+                            enabled = placedIndex >= 0,
+                            onClick = { if (side == PlacementSide.LEFT) leftItem = -1 else rightItem = -1 },
+                        ) {
+                            Text(stringResource(R.string.remove_item))
+                        }
                     }
                 }
             }
         },
         initial = { content, attachments ->
-            val roomScene = RoomScene()
-            scene[0] = roomScene
-            content.addEntity(roomScene.root)
-            roomScene.show(plan)
+            val furnitureScene = FurnitureScene()
+            scene[0] = furnitureScene
+            content.addEntity(furnitureScene.root)
             attachments.entity("room-catalog")?.let { panel ->
-                panel.components[TransformComponent::class.java]?.setPosition(Vector3(-0.55f, 1.60f, -1.25f))
-                roomScene.root.addChild(panel)
+                panel.components[TransformComponent::class.java]?.setPosition(Vector3(0f, 1.86f, -1.25f))
+                furnitureScene.root.addChild(panel)
             }
         },
-        update = { _, _ -> scene[0]?.show(plan) },
+        update = { _, _ ->
+            scene[0]?.show(PlacementSide.LEFT, Furniture.entries.getOrNull(leftItem))
+            scene[0]?.show(PlacementSide.RIGHT, Furniture.entries.getOrNull(rightItem))
+        },
     )
 }
